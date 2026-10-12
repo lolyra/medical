@@ -7,7 +7,8 @@
 #   1. run_all.sh itself shuts the VM down on RUN_DONE / RUN_TIMEOUT.
 #   2. the outer `timeout 36h` sends TERM, run_all.sh traps it and shuts down.
 #   3. `shutdown -h +2220` (37 h) is scheduled here as a last resort.
-#   4. if a RUN_DONE marker exists locally or in the bucket, shut down at once.
+#   4. if a RUN_DONE marker exists in the bucket, shut down at once (delete
+#      gs://.../results/RUN_DONE to re-arm a relaunch).
 USER_NAME=lolyra
 HOME_DIR=/home/$USER_NAME
 RESULTS=$HOME_DIR/data/results
@@ -17,7 +18,7 @@ LOG=$RESULTS/startup.log
 mkdir -p "$RESULTS"; chown -R $USER_NAME:$USER_NAME "$HOME_DIR/data"
 
 echo "[$(date -u +%FT%TZ)] startup-script boot" >> "$LOG"
-if [ -f "$RESULTS/RUN_DONE" ] || gsutil -q stat "$BUCKET/results/RUN_DONE" 2>/dev/null; then
+if gsutil -q stat "$BUCKET/results/RUN_DONE" 2>/dev/null; then
   echo "[$(date -u +%FT%TZ)] RUN_DONE present -> shutdown" >> "$LOG"
   shutdown -h now
   exit 0
