@@ -6,7 +6,7 @@
 # and the trailer `; sudo shutdown -h now` is executed by the wrapper below in every exit path.
 #
 # Environment variables (optional): SEEDS="0 1 2 3 4", DATASETS="...", EXTRA="--net-epochs 20",
-# BUCKET=gs://project-4e7382b9-fv-data, NO_SHUTDOWN=1 (for dry runs on a laptop).
+# BUCKET=gs://project-4e7382b9-fv-data, NO_SHUTDOWN=1 (laptop tests), DRY_RUN=1 (no datasets).
 
 cd "$(dirname "$0")"
 source "$HOME/venv/bin/activate" 2>/dev/null || true
@@ -18,6 +18,7 @@ SEEDS=${SEEDS:-"0 1 2 3 4"}
 DATASETS=${DATASETS:-"breastmnist retinamnist pneumoniamnist dermamnist bloodmnist organmnist3d nodulemnist3d fracturemnist3d adrenalmnist3d vesselmnist3d synapsemnist3d organsmnist organcmnist organamnist chestmnist pathmnist octmnist tissuemnist"}
 EXTRA=${EXTRA:-""}
 PER_RUN_TIMEOUT=${PER_RUN_TIMEOUT:-6h}
+if [ -n "$DRY_RUN" ]; then SEEDS=""; DATASETS=""; fi   # DRY_RUN=1: test the exit/shutdown path only
 mkdir -p "$RESULTS" "$MODELS"
 
 sync_up() {
