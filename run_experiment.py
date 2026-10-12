@@ -20,7 +20,7 @@ from tqdm import tqdm
 
 from config import add_arguments, code_version, config_from_args, seed_everything
 from datasets import load_dataset, load_gmm_subset
-from engine import evaluate, fit
+from engine import TensorBatches, encode_loader, evaluate, fit
 from models import FisherNet, count_params, create_backbone, fit_gmm, load_backbone
 
 
@@ -142,33 +142,50 @@ def main():
         del extractor, feats, x
     gmm_meta = read_json(cfg.gmm_meta_path)
 
-    # ---- 4. FV classifier ----------------------------------------------
-    if not os.path.exists(cfg.classifier_path):
-        reset_gpu_stats(cfg)
+    # ---- 4. FV classifier (on cached Fisher vectors: backbone + GMM are frozen) ----
+    if not os.path.exists(cfg.classifier_path) or not has_result(cfg, 'fv'):
         model = FisherNet(cfg, ds_info).to(cfg.device)
-        info = fit(model, ds_data, task, cfg, cfg.clf_epochs, cfg.lr_clf, cfg.classifier_path, 'fv-clf')
-        info['peak_gpu_mem_mb'] = peak_gpu_mb(cfg)
-        info['n_params'] = count_params(model.net)
-        info['fv_dim'] = int(model.fisher_vector.output_dim(cfg.feature_dim))
-        write_json(cfg.classifier_meta_path, info)
-        del model
-    clf_meta = read_json(cfg.classifier_meta_path)
-
-    # ---- 5. FV evaluation ----------------------------------------------
-    if not has_result(cfg, 'fv'):
-        model = FisherNet(cfg, ds_info, load_classifier=True).to(cfg.device)
         reset_gpu_stats(cfg)
-        m = evaluate(model, ds_data['test'], task, cfg)
-        infer_s = m.pop('infer_s')
-        write_result(cfg, 'fv', m, dict(
-            task=task, n_params=count_params(model.net), fv_dim=clf_meta.get('fv_dim'),
-            finetune_s=bb_meta.get('train_s'), finetune_best_epoch=bb_meta.get('best_epoch'),
-            feature_extract_s=gmm_meta.get('feature_extract_s'), gmm_fit_s=gmm_meta.get('gmm_fit_s'),
-            gmm_n_tokens=gmm_meta.get('gmm_n_tokens'), gmm_dim=gmm_meta.get('gmm_dim'),
-            gmm_n_images=gmm_meta.get('gmm_n_images'),
-            clf_train_s=clf_meta.get('train_s'), clf_best_epoch=clf_meta.get('best_epoch'),
-            test_infer_s=infer_s, peak_gpu_mem_mb=peak_gpu_mb(cfg), n_test=len(ds_data['test'].dataset),
-        ))
+        t0 = time.perf_counter()
+        x_tr, y_tr = encode_loader(model, ds_data['train'], cfg)
+        x_va, y_va = encode_loader(model, ds_data['val'], cfg)
+        encode_s = time.perf_counter() - t0
+        t0 = time.perf_counter()
+        x_te, y_te = encode_loader(model, ds_data['test'], cfg)
+        encode_test_s = time.perf_counter() - t0
+        fv_dim = int(x_tr.shape[1])
+        print(f'Fisher vectors cached: train {tuple(x_tr.shape)} val {tuple(x_va.shape)} test {tuple(x_te.shape)} in {encode_s:.1f}s', flush=True)
+        head = model.head.to(cfg.device)
+        batches = dict(
+            train=TensorBatches(x_tr, y_tr, cfg.batch_size, True, cfg.seed),
+            val=TensorBatches(x_va, y_va, cfg.batch_size, False, cfg.seed),
+        )
+        if not os.path.exists(cfg.classifier_path):
+            info = fit(head, batches, task, cfg, cfg.clf_epochs, cfg.lr_clf, cfg.classifier_path, 'fv-clf')
+            info['peak_gpu_mem_mb'] = peak_gpu_mb(cfg)
+            info['n_params'] = count_params(model.net)
+            info['fv_dim'] = fv_dim
+            info['fv_encode_s'] = encode_s
+            write_json(cfg.classifier_meta_path, info)
+        clf_meta = read_json(cfg.classifier_meta_path)
+
+        # ---- 5. FV evaluation ------------------------------------------
+        if not has_result(cfg, 'fv'):
+            head.load_state_dict(torch.load(cfg.classifier_path, map_location='cpu', weights_only=True))
+            t0 = time.perf_counter()
+            m = evaluate(head, TensorBatches(x_te, y_te, cfg.batch_size, False, cfg.seed), task, cfg)
+            head_s = m.pop('infer_s')
+            write_result(cfg, 'fv', m, dict(
+                task=task, n_params=count_params(model.net), fv_dim=fv_dim,
+                finetune_s=bb_meta.get('train_s'), finetune_best_epoch=bb_meta.get('best_epoch'),
+                feature_extract_s=gmm_meta.get('feature_extract_s'), gmm_fit_s=gmm_meta.get('gmm_fit_s'),
+                gmm_n_tokens=gmm_meta.get('gmm_n_tokens'), gmm_dim=gmm_meta.get('gmm_dim'),
+                gmm_n_images=gmm_meta.get('gmm_n_images'),
+                clf_train_s=clf_meta.get('train_s'), clf_best_epoch=clf_meta.get('best_epoch'),
+                fv_encode_s=clf_meta.get('fv_encode_s'),
+                test_infer_s=encode_test_s + head_s, peak_gpu_mem_mb=peak_gpu_mb(cfg),
+                n_test=len(ds_data['test'].dataset),
+            ))
     print('DONE', flush=True)
 
 

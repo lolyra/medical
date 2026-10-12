@@ -40,27 +40,39 @@ class FisherLayer(nn.Module):
         self.gmm._set_parameters(
             (params['weights'], params['means'], params['covars'], params['precision'])
         )
+        self.register_buffer('w', torch.tensor(self.gmm.weights_, dtype=torch.float64))
+        self.register_buffer('mu', torch.tensor(self.gmm.means_, dtype=torch.float64))
+        self.register_buffer('var', torch.tensor(self.gmm.covariances_, dtype=torch.float64))
 
     def output_dim(self, dim):
         return (2 * dim + 1) * self.gmm.n_components
 
-    def _predict_proba(self, x):
-        device = x.device
-        x = x.reshape(-1, x.shape[-1]).detach().cpu().numpy()
-        x = self.gmm.predict_proba(x)
-        return torch.tensor(x, dtype=torch.float, requires_grad=False).to(device)
+
+    def posteriors(self, x):
+        """gamma_k(x_t) for x of shape (M, D): diagonal-Gaussian log-densities + softmax.
+
+        Numerically equivalent to ``sklearn.GaussianMixture.predict_proba``
+        (computed in float64) but runs on the same device as ``x``.
+        """
+        x = x.to(torch.float64)
+        D = x.shape[-1]
+        prec = 1.0 / self.var                                            # (K, D)
+        log_det = torch.log(self.var).sum(1)                             # (K,)
+        # sum_d (x_d - mu_kd)^2 / var_kd  = x^2.prec - 2 x.(mu*prec) + (mu^2*prec).sum
+        quad = (x ** 2) @ prec.T - 2 * x @ (self.mu * prec).T + ((self.mu ** 2) * prec).sum(1)
+        log_prob = -0.5 * (D * numpy.log(2 * numpy.pi) + log_det + quad) + torch.log(self.w)
+        return torch.softmax(log_prob, dim=1)
 
     def forward(self, x):
         device = x.device
         K = self.gmm.n_components
         N, T, D = x.shape
 
-        weights = torch.tensor(self.gmm.weights_, dtype=torch.float).to(device)
-        means = torch.tensor(self.gmm.means_.reshape(1, K, D), dtype=torch.float).to(device)
-        covars = torch.tensor(self.gmm.covariances_.reshape(1, K, D), dtype=torch.float).to(device)
+        weights = self.w.to(torch.float)
+        means = self.mu.reshape(1, K, D).to(torch.float)
+        covars = self.var.reshape(1, K, D).to(torch.float)
         # posteriors gamma_k(x_t)
-        p = self._predict_proba(x) * weights
-        p = (p / p.sum(axis=1).reshape(-1, 1)).reshape(N, T, K, 1)
+        p = self.posteriors(x.reshape(-1, D)).to(torch.float).reshape(N, T, K, 1)
         # statistics
         x = x.reshape(N, T, 1, D)
         s0 = p.sum(axis=1).reshape(N, K, 1)
@@ -125,11 +137,17 @@ class FisherNet(nn.Module):
         x = torch.cat([f.reshape(N, D, -1) for f in feats], 2)
         return x.swapaxes(1, 2)
 
+    @torch.no_grad()
+    def encode(self, x):
+        """Fisher vector of a batch of images (backbone + GMM are frozen)."""
+        return self.fisher_vector(self.local_features(x))
+
     def forward(self, x):
-        with torch.no_grad():
-            x = self.local_features(x)
-            x = self.fisher_vector(x)
-        return self.net.head.classifier(x)
+        return self.net.head.classifier(self.encode(x))
+
+    @property
+    def head(self):
+        return self.net.head.classifier
 
     def state_dict(self):
         return self.net.head.classifier.state_dict()

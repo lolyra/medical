@@ -11,8 +11,10 @@ for f in ISIC2018_Task3_Training_Input ISIC2018_Task3_Training_GroundTruth \
          ISIC2018_Task3_Validation_Input ISIC2018_Task3_Validation_GroundTruth \
          ISIC2018_Task3_Test_Input ISIC2018_Task3_Test_GroundTruth; do
   if [ -d "$f" ]; then echo "$f already present"; continue; fi
-  echo "downloading $f.zip"
-  curl -sSL -o "$f.zip" "$BASE/$f.zip"
+  if [ ! -s "$f.zip" ]; then
+    echo "downloading $f.zip"
+    curl -sSL -o "$f.zip" "$BASE/$f.zip"
+  fi
   unzip -q -o "$f.zip" -d "$DEST"
   rm -f "$f.zip"
 done

@@ -85,6 +85,35 @@ def evaluate(model, loader, task, cfg: Config):
     return m
 
 
+@torch.no_grad()
+def encode_loader(model, loader, cfg: Config):
+    """Pre-compute Fisher vectors (and labels) for a whole loader."""
+    model.eval()
+    xs, ys = [], []
+    for inputs, targets in tqdm(loader, desc='encode', ascii=' >=', mininterval=5, leave=False):
+        xs.append(model.encode(inputs.to(cfg.device, non_blocking=True)).cpu())
+        ys.append(targets)
+    return torch.cat(xs, 0), torch.cat(ys, 0)
+
+
+class TensorBatches:
+    """Mini-batches over pre-computed features, mimicking a DataLoader (seeded shuffle)."""
+
+    def __init__(self, x, y, batch_size, shuffle, seed):
+        self.x, self.y, self.bs, self.shuffle = x, y, batch_size, shuffle
+        self.g = torch.Generator().manual_seed(seed)
+        self.dataset = x  # len() compatibility with the training loop
+
+    def __len__(self):
+        return (len(self.x) + self.bs - 1) // self.bs
+
+    def __iter__(self):
+        idx = torch.randperm(len(self.x), generator=self.g) if self.shuffle else torch.arange(len(self.x))
+        for i in range(0, len(idx), self.bs):
+            j = idx[i:i + self.bs]
+            yield self.x[j], self.y[j]
+
+
 def fit(model, ds_data, task, cfg: Config, epochs, lr, save_path, desc):
     """RAdam + MultiStepLR(50 %, 75 %); keeps the checkpoint with the best val AUC+ACC."""
     optimizer = torch.optim.RAdam(model.parameters(), lr=lr)

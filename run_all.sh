@@ -55,8 +55,9 @@ else
   echo "isic2018 not available: skipped" | tee -a "$RESULTS/run_all.status"
 fi
 
-for d in $DATASETS; do
-  for s in $SEEDS; do
+# seed-major order: the complete seed-0 table is available first, later seeds add variance
+for s in $SEEDS; do
+  for d in $DATASETS; do
     tag="${d}_seed${s}"
     echo "[$(date -u +%FT%TZ)] START $tag" | tee -a "$RESULTS/run_all.status"
     # background + wait so that a TERM from the outer `timeout` is handled immediately
@@ -70,8 +71,8 @@ for d in $DATASETS; do
       echo "$tag rc=$rc" >> "$RESULTS/failures.txt"
       tail -20 "$RESULTS/log_${tag}.txt" >> "$RESULTS/failures.txt"
     fi
+    sync_up
   done
-  sync_up
 done
 
 finish RUN_DONE
