@@ -219,11 +219,20 @@ def main():
             return torch.from_numpy(np.concatenate([p['fv'], p['gap_ms']], 1))
         return torch.from_numpy(p[head])
 
+    # batch size: at most 256 (pooled) / 64 (token heads), but small enough that every
+    # dataset gets >= 32 optimizer steps per epoch (BreastMNIST has 546 training images:
+    # a fixed batch of 256 would give 60 steps in 20 epochs, far too few to train a
+    # 6160-d head; the E0 recipe used ~680 steps there).
+    n_train = int(len(ys['train']))
+    bs_pooled = int(min(256, max(16, n_train // 32)))
+    bs_token = int(min(64, max(16, n_train // 32)))
+    print(f'batch sizes: pooled {bs_pooled}, token heads {bs_token} (n_train={n_train})', flush=True)
+
     def make_batches(head, split, shuffle, seed):
         if head in TOKEN_HEADS:
             s3, s4 = tokens[split]
-            return TokenBatches(s3, s4, ys[split], 64, shuffle, seed)
-        return DescriptorBatches(descriptor(head, split), ys[split], 256, shuffle, seed)
+            return TokenBatches(s3, s4, ys[split], bs_token, shuffle, seed)
+        return DescriptorBatches(descriptor(head, split), ys[split], bs_pooled, shuffle, seed)
 
     def run_one(head, lr, wd, clf_seed, selected):
         key = row_key(cfg, regime, tier, head, lr, wd, clf_seed)
@@ -245,6 +254,7 @@ def main():
             val_auc=info['val']['auc'], val_acc=info['val']['acc'],
             auc=test['auc'], acc=test['acc'], macro_f1=test['macro_f1'], balanced_acc=test['balanced_acc'],
             per_class_recall=test['per_class_recall'], descriptor_dim=int(model.descriptor_dim),
+            batch_size=bs_token if head in TOKEN_HEADS else bs_pooled,
             n_head_params=int(sum(p.numel() for p in model.parameters())),
             train_s=info['train_s'], best_epoch=info['best_epoch'], test_infer_s=time.perf_counter() - t0,
             feature_extract_s=finfo.get('feature_extract_s'), gmm_fit_s=gmm_meta.get('gmm_fit_s'),
