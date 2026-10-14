@@ -28,7 +28,7 @@ from heads import ALL_HEADS, POOLED_HEADS, TOKEN_HEADS, HeadModel
 
 TIER1 = ['breastmnist', 'retinamnist', 'pneumoniamnist', 'dermamnist', 'bloodmnist',
          'organmnist3d', 'nodulemnist3d', 'fracturemnist3d', 'adrenalmnist3d', 'vesselmnist3d',
-         'synapsemnist3d', 'organsmnist', 'organcmnist', 'organamnist', 'isic2018']
+         'synapsemnist3d', 'organsmnist', 'organcmnist', 'organamnist', 'isic2018', 'covidct']
 TIER2 = ['chestmnist', 'pathmnist', 'octmnist', 'tissuemnist']
 GRID_FULL = [(lr, wd) for lr in (1e-4, 3e-4, 1e-3) for wd in (0.0, 1e-4)]
 GRID_TIER2 = [(1e-4, 0.0)]

@@ -23,7 +23,8 @@ DATASETS_3D = [
     'organmnist3d', 'nodulemnist3d', 'fracturemnist3d', 'adrenalmnist3d',
     'vesselmnist3d', 'synapsemnist3d',
 ]
-DATASETS_REAL = ['isic2018', 'covid']
+DATASETS_REAL = ['isic2018', 'covidct']
+DATASET_ALIASES = {'covid': 'covidct'}   # old key kept for existing artefacts / CLI habits
 
 
 @dataclass
@@ -120,6 +121,7 @@ def add_arguments(parser: argparse.ArgumentParser):
 
 def config_from_args(args) -> Config:
     kwargs = {k: v for k, v in vars(args).items() if v is not None and k in Config.__dataclass_fields__}
+    kwargs['dataset'] = DATASET_ALIASES.get(kwargs['dataset'], kwargs['dataset'])
     cfg = Config(**kwargs)
     cfg.make_dirs()
     return cfg

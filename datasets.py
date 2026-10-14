@@ -62,7 +62,7 @@ class SquareCenterCrop:
 def get_transform(dataname, size):
     if dataname.endswith('3d'):
         return Transform3D(size)
-    if dataname in ['isic2018', 'covid']:
+    if dataname in ['isic2018', 'covidct', 'covid']:
         return v2.Compose([
             v2.ToImage(),
             SquareCenterCrop(),
@@ -96,11 +96,23 @@ def make_loader(dataset, cfg: Config, shuffle: bool, sampler=None):
 
 
 # --------------------------------------------------------------------------
-# Clean-CC-CCII (COVID CT).  Kept for completeness; not used in the E0 run.
+# COVID-CT (UCSD): Zhao, Zhang, He, Xie, "COVID-CT-Dataset: a CT scan dataset
+# about COVID-19", arXiv:2003.13865 (2020).  349 COVID / 397 non-COVID 2D CT
+# slices with the official split lists (train 425, val 118, test 203).
+# The submitted manuscript mislabelled this dataset as "Clean-CC-CCII"; the
+# images and split files used here come from the GitHub mirror
+# github.com/desaisrkr/https-github.com-UCSD-AI4H-COVID-CT (the original
+# UCSD-AI4H/COVID-CT repository is offline).
+# Expected layout under <data_dir>/covid (directory name kept for the data
+# already on disk):
+#   images/CT_COVID/*.png|jpg, images/CT_NonCOVID/*.png|jpg
+#   splits/{train,val,test}CT_COVID.txt, splits/{train,val,test}CT_NonCOVID.txt
+# Preprocessing as stated in the paper: largest centred square crop, resize
+# to image_size, normalise to mean 0.5 / std 0.5.
 # --------------------------------------------------------------------------
-def load_covid(cfg: Config, shuffle: bool):
+def load_covidct(cfg: Config, shuffle: bool):
     datadir = os.path.join(cfg.data_dir, 'covid')
-    dataset = ImageFolder(os.path.join(datadir, 'images'), get_transform('covid', cfg.image_size))
+    dataset = ImageFolder(os.path.join(datadir, 'images'), get_transform('covidct', cfg.image_size))
     ds_data, n_samples = {}, {}
     for split in ['train', 'val', 'test']:
         with open(os.path.join(datadir, f'splits/{split}CT_COVID.txt')) as f:
@@ -111,7 +123,7 @@ def load_covid(cfg: Config, shuffle: bool):
         idx = [x for x in range(len(dataset)) if dataset.imgs[x][0].split('/')[-1] in data]
         n_samples[split] = len(idx)
         ds_data[split] = make_loader(Subset(dataset, idx), cfg, shuffle and split == 'train')
-    ds_info = {'name': 'covid', 'n_classes': 2, 'n_samples': n_samples, 'n_channels': 3,
+    ds_info = {'name': 'covidct', 'n_classes': 2, 'n_samples': n_samples, 'n_channels': 3,
                'n_dims': 2, 'task': 'binary-class'}
     return ds_data, ds_info
 
@@ -194,8 +206,8 @@ def load_medmnist(cfg: Config, shuffle: bool):
 
 
 def load_dataset(cfg: Config, shuffle: bool = True):
-    if cfg.dataset == 'covid':
-        return load_covid(cfg, shuffle)
+    if cfg.dataset in ('covidct', 'covid'):
+        return load_covidct(cfg, shuffle)
     if cfg.dataset == 'isic2018':
         return load_isic2018(cfg, shuffle)
     return load_medmnist(cfg, shuffle)
