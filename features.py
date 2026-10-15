@@ -25,6 +25,7 @@ from tqdm import tqdm
 
 from config import Config
 from datasets import load_dataset, load_gmm_subset
+from backbones import TimmLastTwoStages, is_efficientvit
 from heads import fv_tokens, pooled_descriptors
 from models import FisherLayer, create_backbone, fit_gmm, load_backbone
 
@@ -56,6 +57,29 @@ def backbone_for_regime(cfg: Config, ds_info, regime: str):
     if regime == 'B':
         return create_backbone(cfg, ds_info, pretrained=True)
     raise ValueError(regime)
+
+
+class TimmPairExtractor(nn.Module):
+    """Other pyramid backbones (frozen ImageNet weights): last two stages as (s3, s4)."""
+
+    def __init__(self, cfg: Config, ds_info):
+        super().__init__()
+        if ds_info['n_dims'] == 3:
+            raise ValueError(f'{cfg.model}: 3D inputs are not supported (2D datasets only)')
+        self.inner = TimmLastTwoStages(cfg.model, ds_info['n_channels'], pretrained=True)
+
+    @torch.no_grad()
+    def forward(self, x):
+        s3, s4 = self.inner(x)
+        return s3, s4
+
+
+def make_token_extractor(cfg: Config, ds_info, regime: str):
+    if is_efficientvit(cfg.model):
+        return TokenExtractor(backbone_for_regime(cfg, ds_info, regime))
+    if regime != 'B':
+        raise ValueError(f'{cfg.model}: only the frozen regime B exists for non-EfficientViT backbones')
+    return TimmPairExtractor(cfg, ds_info)
 
 
 def feature_dir(cfg: Config, regime: str) -> str:
@@ -113,8 +137,8 @@ def extract_features(cfg: Config, ds_info, ds_data, regime: str, store_tokens: b
         if info.get('tokens', False) or not store_tokens:
             return info
     os.makedirs(fdir, exist_ok=True)
-    net = backbone_for_regime(cfg, ds_info, regime).to(cfg.device)
-    extractor = TokenExtractor(net).to(cfg.device)
+    extractor = make_token_extractor(cfg, ds_info, regime).to(cfg.device)
+    net = extractor
     gmm_file, gmm_meta = ensure_gmm(cfg, ds_info, regime, extractor)
     fisher = FisherLayer(np.load(gmm_file)).to(cfg.device)
     t0 = time.perf_counter()

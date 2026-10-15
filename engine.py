@@ -114,9 +114,10 @@ class TensorBatches:
             yield self.x[j], self.y[j]
 
 
-def fit(model, ds_data, task, cfg: Config, epochs, lr, save_path, desc):
-    """RAdam + MultiStepLR(50 %, 75 %); keeps the checkpoint with the best val AUC+ACC."""
-    optimizer = torch.optim.RAdam(model.parameters(), lr=lr)
+def fit(model, ds_data, task, cfg: Config, epochs, lr, save_path, desc, optimizer='radam'):
+    """RAdam (or Adam) + MultiStepLR(50 %, 75 %); keeps the checkpoint with the best val AUC+ACC."""
+    opt_cls = {'radam': torch.optim.RAdam, 'adam': torch.optim.Adam}[optimizer]
+    optimizer = opt_cls(model.parameters(), lr=lr)
     milestones = [int(0.5 * epochs), int(0.75 * epochs)]
     scheduler = torch.optim.lr_scheduler.MultiStepLR(optimizer, milestones=milestones, gamma=0.1)
     best, best_epoch, history = -1.0, -1, []

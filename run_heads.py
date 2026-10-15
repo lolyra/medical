@@ -37,8 +37,12 @@ GRID_TIER2 = [(1e-4, 0.0)]
 # --------------------------------------------------------------------------
 # results file
 # --------------------------------------------------------------------------
+RESULTS_FILE = 'results_heads.jsonl'
+EXPERIMENT = None       # e.g. 'E6b' when run for other backbones (set from the CLI)
+
+
 def results_path(cfg):
-    return os.path.join(cfg.results_dir, 'results_heads.jsonl')
+    return os.path.join(cfg.results_dir, RESULTS_FILE)
 
 
 def row_key(cfg, regime, tier, head, lr, wd, clf_seed):
@@ -179,7 +183,13 @@ def main():
     parser.add_argument('--extra-seeds', nargs='*', type=int, default=None)
     parser.add_argument('--head-epochs', type=int, default=None)
     parser.add_argument('--extract-batch', type=int, default=64)
+    parser.add_argument('--results-file', type=str, default=None, help='defaults to results_heads.jsonl')
+    parser.add_argument('--experiment', type=str, default=None, help='tag stored in every row (e.g. E6b)')
     args = parser.parse_args()
+    global RESULTS_FILE, EXPERIMENT
+    if args.results_file:
+        RESULTS_FILE = args.results_file
+    EXPERIMENT = args.experiment
     cfg = config_from_args(args)
     cfg.batch_size = args.extract_batch
     seed_everything(cfg.seed)
@@ -240,7 +250,9 @@ def main():
             return find_row(read_rows(cfg), key)
         seed_everything(clf_seed)
         in_dim = None if head in TOKEN_HEADS else descriptor(head, 'train').shape[1]
-        model = HeadModel(head, ds_info['n_classes'], in_dim=in_dim, gmm_params=gmm_params, dims=dims).to(device)
+        fv_dim = int(pooled['train']['fv'].shape[1])
+        model = HeadModel(head, ds_info['n_classes'], in_dim=in_dim, gmm_params=gmm_params, dims=dims,
+                          proj_dim=fv_dim).to(device)
         if device == 'cuda':
             torch.cuda.reset_peak_memory_stats()
         batches = dict(train=make_batches(head, 'train', True, clf_seed), val=make_batches(head, 'val', False, clf_seed))
@@ -249,6 +261,10 @@ def main():
         y_true, y_score = predict(model, make_batches(head, 'test', False, clf_seed), task, device)
         test = metrics(task, y_true, y_score)
         row = dict(key)
+        if EXPERIMENT:
+            row['experiment'] = EXPERIMENT
+        row['backbone'] = cfg.model
+        row['stage_dims'] = list(dims)
         row.update(dict(
             split='test', task=task, selected=selected, head_epochs=epochs,
             val_auc=info['val']['auc'], val_acc=info['val']['acc'],

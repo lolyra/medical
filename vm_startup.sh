@@ -1,36 +1,34 @@
 #!/bin/bash
-# GCE startup script: relaunch the unattended sweeps run (run_sweeps.sh) after every
-# boot, or shut down immediately if that run already finished.
+# GCE startup script: relaunch the unattended campaign (run_campaign.sh) after every
+# boot, or shut down immediately if that campaign already finished.
 # Installed as instance metadata `startup-script`; runs as root, so we `su` to the user.
 #
 # Layers of shutdown protection:
-#   1. run_sweeps.sh itself shuts the VM down on SWEEPS_DONE / SWEEPS_TIMEOUT.
-#   2. the outer `timeout 24h` sends TERM, run_sweeps.sh traps it and shuts down.
-#   3. `shutdown -h +1500` (25 h) is scheduled here as a last resort.
-#   4. if a SWEEPS_DONE or SWEEPS_TIMEOUT marker exists in the bucket, shut down at
+#   1. run_campaign.sh shuts the VM down on CAMPAIGN_DONE / CAMPAIGN_TIMEOUT.
+#   2. the outer `timeout 60h` sends TERM, run_campaign.sh traps it and shuts down.
+#   3. `shutdown -h +3720` (62 h) is scheduled here as a last resort.
+#   4. if a CAMPAIGN_DONE or CAMPAIGN_TIMEOUT marker exists in the bucket, shut down at
 #      once (delete the marker in gs://.../results/ and start the VM to re-arm).
-# Earlier campaigns (run_all.sh: RUN_DONE / RUN_TIMEOUT; run_heads.sh: HEADS_DONE /
-# HEADS_TIMEOUT) are NOT relaunched by this script.
+# Earlier campaigns (RUN_*, HEADS_*, SWEEPS_* markers) are NOT relaunched by this script.
 USER_NAME=lolyra
 HOME_DIR=/home/$USER_NAME
 RESULTS=$HOME_DIR/data/results
 BUCKET=gs://project-4e7382b9-fv-data
-REPO=$HOME_DIR/medical-rev
+REPO=$HOME_DIR/medical-rev2
 LOG=$RESULTS/startup.log
 mkdir -p "$RESULTS"; chown -R $USER_NAME:$USER_NAME "$HOME_DIR/data"
 
-echo "[$(date -u +%FT%TZ)] startup-script boot (sweeps campaign)" >> "$LOG"
-if gsutil -q stat "$BUCKET/results/SWEEPS_DONE" 2>/dev/null || gsutil -q stat "$BUCKET/results/SWEEPS_TIMEOUT" 2>/dev/null; then
-  echo "[$(date -u +%FT%TZ)] SWEEPS_DONE/SWEEPS_TIMEOUT present -> shutdown" >> "$LOG"
+echo "[$(date -u +%FT%TZ)] startup-script boot (campaign)" >> "$LOG"
+if gsutil -q stat "$BUCKET/results/CAMPAIGN_DONE" 2>/dev/null || gsutil -q stat "$BUCKET/results/CAMPAIGN_TIMEOUT" 2>/dev/null; then
+  echo "[$(date -u +%FT%TZ)] CAMPAIGN_DONE/CAMPAIGN_TIMEOUT present -> shutdown" >> "$LOG"
   shutdown -h now
   exit 0
 fi
-if [ ! -x "$REPO/run_sweeps.sh" ]; then
-  echo "[$(date -u +%FT%TZ)] no run_sweeps.sh at $REPO -> shutdown" >> "$LOG"
+if [ ! -x "$REPO/run_campaign.sh" ]; then
+  echo "[$(date -u +%FT%TZ)] no run_campaign.sh at $REPO -> shutdown" >> "$LOG"
   shutdown -h now
   exit 0
 fi
-# last-resort hard stop 25 h after boot
-shutdown -h +1500 "ASOC sweeps run hard limit" >> "$LOG" 2>&1
-echo "[$(date -u +%FT%TZ)] launching run_sweeps.sh" >> "$LOG"
-su - $USER_NAME -c "cd $REPO && nohup bash -c 'timeout --signal=TERM --kill-after=10m 24h ./run_sweeps.sh; sudo shutdown -h now' >> $RESULTS/run_sweeps.log 2>&1 &"
+shutdown -h +3720 "ASOC campaign hard limit" >> "$LOG" 2>&1
+echo "[$(date -u +%FT%TZ)] launching run_campaign.sh" >> "$LOG"
+su - $USER_NAME -c "cd $REPO && nohup bash -c 'timeout --signal=TERM --kill-after=10m 60h ./run_campaign.sh; sudo shutdown -h now' >> $RESULTS/run_campaign.log 2>&1 &"

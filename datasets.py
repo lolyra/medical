@@ -22,6 +22,14 @@ from config import Config, seed_worker
 
 ISIC_CLASSES = ['MEL', 'NV', 'BCC', 'AKIEC', 'BKL', 'DF', 'VASC']
 
+# Optional test-time corruption (run_robust.py): a callable applied to the float
+# [0, 1] image tensor (C, H, W) after resizing and before normalisation.
+CORRUPTION = None
+
+
+def _maybe_corrupt(x):
+    return CORRUPTION(x) if CORRUPTION is not None else x
+
 
 class FixedSubsetSampler(Sampler):
     def __init__(self, indices):
@@ -68,12 +76,14 @@ def get_transform(dataname, size):
             SquareCenterCrop(),
             v2.Resize([size, size]),
             v2.ToDtype(torch.float32, scale=True),
+            v2.Lambda(_maybe_corrupt),
             v2.Normalize(mean=[0.5], std=[0.5]),
         ])
     return v2.Compose([
         v2.ToImage(),
         v2.Resize([size, size], PIL.Image.NEAREST),
         v2.ToDtype(torch.float32, scale=True),
+        v2.Lambda(_maybe_corrupt),
         v2.Normalize(mean=[0.5], std=[0.5]),
     ])
 

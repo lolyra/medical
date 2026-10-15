@@ -145,12 +145,14 @@ class HeadModel(nn.Module):
     cached token sets (``forward(s3, s4)``).
     """
 
-    def __init__(self, head: str, n_classes: int, in_dim: int = None, gmm_params=None, dims=(192, 384)):
+    def __init__(self, head: str, n_classes: int, in_dim: int = None, gmm_params=None, dims=(192, 384),
+                 proj_dim: int = None):
         super().__init__()
         self.head_name = head
         if head == 'gap_ms_proj':
-            self.pool = RandomProjection(in_dim)
-            clf_in = PROJ_DIM
+            proj_dim = proj_dim or PROJ_DIM          # = the Fisher-vector dimension of the backbone
+            self.pool = RandomProjection(in_dim, out_dim=proj_dim)
+            clf_in = proj_dim
         elif head == 'attn_ms':
             self.pool = AttnPoolMS(dims)
             clf_in = self.pool.out_dim
