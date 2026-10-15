@@ -157,7 +157,7 @@ def bench(cfg, out_rows, md, sizes, gmm_dataset):
             if name == 'fv' and fl is not None:
                 fl += 7.0 * T * K * D          # FV layer: posteriors + first/second-order statistics
             params = count_params(model) / 1e6
-            md.append(f"| {s} | {name} | {params:.1f} | {fl / 1e9 if fl else float('nan'):.2f} | {T if T else '-'} | {ms1:.2f} | {ms16:.2f} | {peak:.0f} |")
+            md.append(f"| {s} | {name} | {params:.1f} | {fl / 1e9 if fl else float('nan'):.2f} | {T if T else '-'} | {ms1:.2f} | {ms16:.2f} | {peak if peak is None else round(peak)} |")
             out_rows.append(dict(kind='bench', model=cfg.model, head=name, input_size=s, params=count_params(model),
                                  flops=fl, tokens=T, ms_per_img_b1=ms1, ms_per_img_b16=ms16, peak_gpu_mem_mb=peak,
                                  fv_dim=in_shape if name == 'fv' else None))
