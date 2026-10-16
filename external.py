@@ -111,9 +111,14 @@ def covidctset_items(data_dir):
     items = []
     for dirpath, _, files in os.walk(root):
         parts = [p.lower() for p in os.path.relpath(dirpath, root).split(os.sep)]
-        if any('covid' in p for p in parts):
+        # Layout of the figshare archive: "<archive folder>/COVID19+/covidN/patientX/+/IM.tif"
+        # and "<archive folder>/NORMAL/normalN/patientY/-/IM.tif".  The archive folder itself
+        # is named "COVID-CTset part1", so the class must be read from the CLASS folder
+        # (second component), never from any component containing "covid".
+        cls = parts[1] if len(parts) >= 2 else ''
+        if cls.startswith('covid19'):
             label = 0            # CT_COVID in the ImageFolder order of the source dataset
-        elif any('normal' in p for p in parts):
+        elif cls.startswith('normal'):
             label = 1            # CT_NonCOVID
         else:
             continue
@@ -142,7 +147,7 @@ def load_external(cfg: Config, name: str):
     if name == 'covidctset':
         items, info = covidctset_items(cfg.data_dir)
         ds = ImageListDataset(items, info['image_dir'], get_transform('covidct', cfg.image_size), ext='', loader=tiff16_loader)
-        info.update(source='covidct', classes=['COVID', 'NonCOVID'], mapping='COVID-CTset part 1; directories containing "covid" -> COVID (0), "normal" -> NonCOVID (1); 16-bit TIFF min-max scaled',
+        info.update(source='covidct', classes=['COVID', 'NonCOVID'], mapping='COVID-CTset part 1 (95 COVID patients, 108 normal persons, all slices of each series); class folder COVID19+ -> COVID (0), NORMAL -> NonCOVID (1); 16-bit TIFF min-max scaled to 8 bit',
                     task='binary-class', n_classes=2)
         return DataLoader(ds, **kw), info
     raise ValueError(name)
