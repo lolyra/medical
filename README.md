@@ -7,12 +7,17 @@ recorded in the result files.
 
 ## Setup
 
-Python 3.10 or newer. Create a virtual environment and install the pinned packages:
+The experiments were run with Python 3.10.12, PyTorch 2.13.0 (CUDA 12.9), timm 1.0.30, medmnist 3.0.2 and
+scikit-learn 1.7.2 on an NVIDIA L4; `requirements.txt` pins the complete environment. Create a virtual
+environment and install it:
 
 ```
-python3 -m venv venv && source venv/bin/activate
-pip install -r requirements.txt
+python3.10 -m venv venv && source venv/bin/activate
+pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu129
 ```
+
+On a machine without a GPU use the CPU wheels instead (`--extra-index-url https://download.pytorch.org/whl/cpu`
+and remove the `+cu129` suffixes); the code runs on CPU for small tests.
 
 Data and models live under `~/data` by default (`--data-dir`, `--root-dir`, `--results-dir` override
 this): MedMNIST is downloaded automatically by the `medmnist` package; ISIC 2018 Task 3 (official
