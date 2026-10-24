@@ -24,7 +24,9 @@ this): MedMNIST is downloaded automatically by the `medmnist` package; ISIC 2018
 training, validation and test sets) is fetched by `download_isic2018.sh`; the UCSD COVID-CT dataset
 (`datasets/covid/images/CT_COVID`, `images/CT_NonCOVID`, `splits/*.txt`) must be placed by hand from the
 authors' repository or a mirror; the external sets used for validation (ISIC 2019, COVID-CTset part 1)
-are fetched by `download_external.sh`.
+are fetched by `download_external.sh`; the demographic metadata of the ISIC 2018 Task 3 images (age,
+sex, site, exported from the ISIC archive API) and the official ISIC 2019 metadata file are fetched
+into `datasets/isic_metadata/` by `download_isic_metadata.py`.
 
 ## Pipeline
 
@@ -62,6 +64,7 @@ Dataset names are the MedMNIST keys (`breastmnist`, `organmnist3d`, ...), `isic2
 | `run_robust.py` | 6.10 (Fig 10) | corruptions and input-resolution changes, FV vs native head; `results_robust.jsonl` |
 | `run_e12b.py` | 6.10 (Fig 10) | multi-resolution GMM and multi-resolution classifier training |
 | `run_external.py --external <set>` | 6.10 (Table 12) | zero-shot evaluation on ISIC 2019 and COVID-CTset; `results_external.jsonl` |
+| `run_fairness.py -d isic2018` | 6.10 (Table 13) | both heads stratified by sex, age band and site on the ISIC 2018 test set and the ISIC 2019 external set, 3 seeds, bootstrap CIs; `results_fairness.jsonl`, per-image scores with ids in `fairness_preds/` |
 
 `summarize_*.py` (standard library only) print the tables of the paper from the result files:
 
@@ -72,6 +75,7 @@ python summarize_e6.py results_e6.jsonl results_baselines.jsonl
 python summarize_sweeps.py results_sweeps.jsonl
 python summarize_robust.py results_robust.jsonl
 python summarize_external.py results_external.jsonl
+python summarize_fairness.py results_fairness.jsonl [--metric auc|bacc|macro_f1] [--md]
 ```
 
 Every result row carries the full configuration, the code version, library versions and timings, so
@@ -79,7 +83,7 @@ tables can be rebuilt from the `.jsonl` files alone.
 
 ## Unattended runs
 
-`run_all.sh`, `run_heads.sh`, `run_sweeps.sh`, `run_e12b.sh` and `run_campaign.sh` loop the drivers
+`run_all.sh`, `run_heads.sh`, `run_sweeps.sh`, `run_e12b.sh`, `run_fairness.sh` and `run_campaign.sh` loop the drivers
 over datasets and seeds, write a status file, sync the results directory to a cloud bucket after every
 run and, when launched through `vm_startup.sh` on a cloud VM, power the machine off on completion or
 timeout. They are plain bash and document their environment variables in their headers.
