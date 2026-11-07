@@ -1,0 +1,75 @@
+{
+ "dataset": "isic2018",
+ "n_test": 1512,
+ "n_wrong_fv": 303,
+ "n_wrong_gap": 274,
+ "n_wrong_both": 236,
+ "fv_right_gap_wrong": 38,
+ "gap_right_fv_wrong": 67,
+ "examples": [
+  {
+   "index": 44,
+   "true": 1,
+   "pred_fv": 4,
+   "pred_gap": 4,
+   "prob_fv": 0.9185236096382141,
+   "prob_gap": 0.8433529138565063
+  },
+  {
+   "index": 71,
+   "true": 4,
+   "pred_fv": 1,
+   "pred_gap": 1,
+   "prob_fv": 0.8261547684669495,
+   "prob_gap": 0.8145528435707092
+  },
+  {
+   "index": 125,
+   "true": 4,
+   "pred_fv": 1,
+   "pred_gap": 1,
+   "prob_fv": 0.6753804683685303,
+   "prob_gap": 0.7027740478515625
+  },
+  {
+   "index": 499,
+   "true": 2,
+   "pred_fv": 1,
+   "pred_gap": 2,
+   "prob_fv": 0.3912484645843506,
+   "prob_gap": 0.4534075856208801
+  },
+  {
+   "index": 538,
+   "true": 1,
+   "pred_fv": 4,
+   "pred_gap": 4,
+   "prob_fv": 0.6746166944503784,
+   "prob_gap": 0.939010500907898
+  },
+  {
+   "index": 902,
+   "true": 2,
+   "pred_fv": 4,
+   "pred_gap": 4,
+   "prob_fv": 0.9796391725540161,
+   "prob_gap": 0.8409676551818848
+  },
+  {
+   "index": 1086,
+   "true": 1,
+   "pred_fv": 4,
+   "pred_gap": 4,
+   "prob_fv": 0.9644967317581177,
+   "prob_gap": 0.7194876670837402
+  },
+  {
+   "index": 1335,
+   "true": 0,
+   "pred_fv": 1,
+   "pred_gap": 1,
+   "prob_fv": 0.9401732087135315,
+   "prob_gap": 0.9847038984298706
+  }
+ ]
+}

@@ -102,3 +102,24 @@ other backbones), `sweeps.py` (GMM and fusion variants), `external.py` (external
 `train_classifier.py`, `test_*.py`, `variables.py`) for reference. They are superseded by the drivers
 above and contain the issues corrected in the revision (test-set checkpoint selection of the baselines,
 non-official ISIC 2018 split, double weighting of the GMM posteriors).
+
+## Figures of the paper
+
+`figures/` holds the scripts that draw the result figures from the files in `results/`
+(the result files of the revision are included, except the per-image fairness scores):
+
+```bash
+cd figures && ./make_all.sh          # writes figures/out/*.pdf; PYTHON=... selects the interpreter
+```
+
+| script | figure | inputs |
+|---|---|---|
+| `fig_heads.py` | Fig. 4, eight pooling heads | `results_heads.jsonl` |
+| `fig_e6.py` | Fig. 5, transformer-component ablation | `results_e6.jsonl` |
+| `fig_sweep.py` | Fig. 6, GMM sample limit | `results_sweeps.jsonl` |
+| `fig_kgrid.py` | Fig. 7, number of GMM components | `results_sweeps.jsonl` |
+| `fig_failures.py` | Fig. 8 (failure cases) and Fig. 9 (confusion matrices) | `interp_<dataset>.json`, `figures/<dataset>/` from `run_interp.py` |
+| `fig_robust.py` | Fig. 10, corruptions and resolution | `results_robust.jsonl` |
+
+Figures 1 and 2 are TikZ diagrams in the manuscript source and Figure 3 is reproduced from the
+MedMNIST paper. `FV_RESULTS` and `FV_FIGDIR` override the input and output directories.

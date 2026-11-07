@@ -1,0 +1,75 @@
+{
+ "dataset": "pneumoniamnist",
+ "n_test": 624,
+ "n_wrong_fv": 80,
+ "n_wrong_gap": 81,
+ "n_wrong_both": 74,
+ "fv_right_gap_wrong": 7,
+ "gap_right_fv_wrong": 6,
+ "examples": [
+  {
+   "index": 9,
+   "true": 0,
+   "pred_fv": 1,
+   "pred_gap": 1,
+   "prob_fv": 0.9960098266601562,
+   "prob_gap": 0.9999915361404419
+  },
+  {
+   "index": 39,
+   "true": 0,
+   "pred_fv": 1,
+   "pred_gap": 1,
+   "prob_fv": 0.9859958291053772,
+   "prob_gap": 0.9976255297660828
+  },
+  {
+   "index": 61,
+   "true": 0,
+   "pred_fv": 1,
+   "pred_gap": 1,
+   "prob_fv": 0.6331756114959717,
+   "prob_gap": 0.9493618607521057
+  },
+  {
+   "index": 146,
+   "true": 0,
+   "pred_fv": 1,
+   "pred_gap": 1,
+   "prob_fv": 0.8860931992530823,
+   "prob_gap": 0.8959013819694519
+  },
+  {
+   "index": 161,
+   "true": 0,
+   "pred_fv": 1,
+   "pred_gap": 1,
+   "prob_fv": 0.9948975443840027,
+   "prob_gap": 0.9996641874313354
+  },
+  {
+   "index": 293,
+   "true": 0,
+   "pred_fv": 1,
+   "pred_gap": 1,
+   "prob_fv": 0.9748333692550659,
+   "prob_gap": 0.9989066123962402
+  },
+  {
+   "index": 368,
+   "true": 0,
+   "pred_fv": 1,
+   "pred_gap": 1,
+   "prob_fv": 0.9962326884269714,
+   "prob_gap": 0.9982767105102539
+  },
+  {
+   "index": 457,
+   "true": 0,
+   "pred_fv": 1,
+   "pred_gap": 1,
+   "prob_fv": 0.9818307757377625,
+   "prob_gap": 0.9996675252914429
+  }
+ ]
+}
